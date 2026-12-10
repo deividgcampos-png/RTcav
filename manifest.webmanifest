@@ -1,0 +1,16 @@
+{
+  "name": "Mapa Trófico — recursos em cavidades",
+  "short_name": "Mapa Trófico",
+  "description": "Mapeamento de recursos tróficos em cavidades com medição por realidade aumentada e marcação na planta baixa.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4efe8",
+  "theme_color": "#7a3418",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

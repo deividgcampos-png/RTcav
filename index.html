@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mapa Trófico</title>
+<meta name="claude:search" content="App de campo para mapear recursos tróficos em cavidades naturais subterrâneas: guano, detritos vegetais, raízes e carcaças. Cada recurso ganha uma ficha com tipo, estado, medida de área ou comprimento por realidade aumentada, posição marcada sobre a planta baixa e fotos. Exporta planilha CSV, planta anotada em PNG e backup. Parecido com apps de medição por RA como o CamToPlan, em tons de canga ferruginosa.">
+<meta name="theme-color" content="#7a3418">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: caderneta de campo — direta, legível com luva, lanterna e tela suja
+   IDEA: a ficha de recurso trófico + a planta baixa da cavidade com pinos
+   PICTURE: a planta com pinos coloridos por tipo; na RA, o contorno medido sobre o piso
+   COLOUR and TYPE: canga ferruginosa (dominante), rocha clara (apoio), ciano de marcação (acento); Barlow Condensed + Barlow
+   LAYOUT: app de uma coluna, abas embaixo, ficha em tela cheia, RA em sobreposição */
+:root{--bg:#f4efe8;--card:#fffdf9;--ink:#1f1510;--mute:#6c5d52;--line:#e2d6c8;--fe:#7a3418;--ac:#0b8277;--acink:#fff;--soft:#ece2d6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14100d;--card:#1f1814;--ink:#f3eae2;--mute:#b3a194;--line:#3a2d25;--fe:#c8673c;--ac:#38d3c4;--acink:#062421;--soft:#2a201b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#14100d;--card:#1f1814;--ink:#f3eae2;--mute:#b3a194;--line:#3a2d25;--fe:#c8673c;--ac:#38d3c4;--acink:#062421;--soft:#2a201b;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:'Barlow Condensed',Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select,textarea,output{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+[hidden]{display:none!important}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{background:var(--fe);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left))}
+.top .in{max-width:760px;margin:0 auto}
+.brand{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600;letter-spacing:.02em}
+.brand svg{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
+.arpill{border:0;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:#0003;color:#fff;min-height:28px}
+.arpill[data-ok="1"]{background:#0b8277}
+.cavbtn{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 0 0;color:#fff}
+.cavbtn h1{font-size:34px}
+.cavbtn span{display:block;font-size:14px;opacity:.88;margin-top:4px}
+</style>
+<header class="top"><div class="in">
+  <div class="brand"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20M4 20c0-8 3.6-14 8-14s8 6 8 14"/><path d="M9 17l2-3 3 1 1 2z"/></svg>Mapa Trófico</span><button class="arpill" id="arPill" data-ok="0">RA…</button></div>
+  <button class="cavbtn" id="cavBtn"><h1 id="cavName">Mapa Trófico</h1><span id="cavSub">Carregando…</span></button>
+</div></header>
+
+<style>
+main{padding:16px max(16px,env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));max-width:792px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;text-align:center;line-height:1.15}
+.btn.pri{background:var(--fe);border-color:var(--fe);color:#fff}
+.btn.ac{background:var(--ac);border-color:var(--ac);color:var(--acink)}
+.btn.danger{color:#b3261e;border-color:#e7b9b3}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{width:20px;height:20px;flex:none}
+.row2{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:24px;margin-bottom:8px}
+.card h3{font-size:19px;margin:16px 0 4px}
+.card p{margin:4px 0}
+.empty{text-align:center;padding:28px 12px}
+.empty svg{width:160px;height:auto;color:var(--fe)}
+.empty h2{font-size:26px;margin:10px 0 6px}
+.empty p{color:var(--mute);max-width:420px;margin:0 auto}
+.empty .row2{justify-content:center}
+.warn{background:#fdecd8;color:#6b3410;border:1px solid #f0c9a0;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+</style>
+<main>
+<div class="warn" id="storeWarn" hidden>O armazenamento deste navegador não está disponível. Os dados ficam só enquanto a página estiver aberta: exporte antes de fechar.</div>
+
+<style>
+.vh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:4px 0 12px}
+.vh h2{font-size:28px}
+.stackbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--soft);margin:6px 0 14px}
+.stackbar i{background:var(--c);height:100%}
+.sumg{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px 16px;align-items:center;font-size:15px}
+.sumg .h{font-size:12px;color:var(--mute);font-weight:600}
+.sumg .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sumg b{display:flex;align-items:center;gap:8px;font-weight:600}
+.sumg b i,.legend i,.chip i{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none;display:inline-block}
+.rrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;min-height:64px}
+.sw{width:12px;height:42px;border-radius:4px;background:var(--c)}
+.rm b{display:block;font-family:'Barlow Condensed',Barlow,sans-serif;font-size:20px;line-height:1.1;overflow-wrap:anywhere}
+.rm span{font-size:14px;color:var(--mute)}
+.rv{text-align:right;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rv small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;min-height:56px;padding:0 22px;border-radius:28px;border:0;background:var(--fe);color:#fff;font-weight:700;font-size:17px;box-shadow:0 6px 18px #3b150866;display:flex;align-items:center;gap:8px}
+.fab svg{width:22px;height:22px}
+</style>
+<section id="v-rec">
+  <div class="card" id="resumo" hidden></div>
+  <div id="recList"></div>
+</section>
+
+<style>
+#v-map{display:flex;flex-direction:column;gap:10px}
+.pickbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--ac);color:var(--acink);border-radius:12px;padding:10px 12px;font-weight:600}
+.pickbar .btn{min-height:40px}
+.mapbox{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;max-height:520px;max-height:min(64dvh,640px);overscroll-behavior:contain}
+.mapin{position:relative;width:100%}
+.mapin img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none}
+.mapin.pick{cursor:crosshair}
+.mapin.pick .pin{pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:var(--c);color:#fff;font:700 12px/1 Barlow,sans-serif;box-shadow:0 1px 5px #0007;padding:0;display:grid;place-items:center}
+.pin.draft{width:26px;height:26px;border:3px solid #fff;outline:3px solid var(--c);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{outline-offset:5px}}
+.maptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.maptools .btn{min-width:44px;padding:0 12px}
+.maptools output{min-width:48px;text-align:center;font-variant-numeric:tabular-nums;color:var(--mute)}
+.maptools .sp{flex:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+</style>
+<section id="v-map" hidden>
+  <div class="pickbar" id="pickbar" hidden><span>Toque no local do recurso na planta</span><span class="row2" style="margin:0"><button class="btn" id="pickNo">Cancelar</button><button class="btn pri" id="pickOk" disabled>Confirmar</button></span></div>
+  <div class="card empty" id="mapEmpty"></div>
+  <div id="mapWrap" hidden style="display:contents">
+    <div class="mapbox" id="mapbox"><div class="mapin" id="mapin"><img id="mapimg" alt="Planta baixa da cavidade"><div id="pins"></div></div></div>
+    <div class="maptools"><button class="btn" id="zOut" aria-label="Diminuir zoom">−</button><output id="zLbl">100%</output><button class="btn" id="zIn" aria-label="Aumentar zoom">+</button><span class="sp"></span><button class="btn" data-act="png">Exportar PNG</button></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</section>
+
+<style>
+label.f,span.f{display:block;font-size:13px;color:var(--mute);font-weight:600;margin:12px 0 5px}
+.t{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;display:block}
+textarea.t{resize:vertical}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.crow.on{border-color:var(--fe);box-shadow:inset 4px 0 0 var(--fe)}
+.crow b{font-family:'Barlow Condensed',Barlow,sans-serif;font-size:19px}
+.crow span{grid-column:1;font-size:13px;color:var(--mute)}
+.crow small{grid-row:1/3;grid-column:2;align-self:center;color:var(--mute)}
+.plth{display:block;max-width:100%;max-height:180px;border-radius:8px;border:1px solid var(--line);background:#fff;margin:6px 0}
+.exp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+@media(max-width:340px){.g2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="v-cav" hidden>
+  <div class="card empty" id="cavNone"><h2>Nenhuma cavidade aberta</h2><p>Cadastre a cavidade antes de ir a campo e carregue a planta baixa.</p><div class="row2"><button class="btn pri" data-act="newcav">Cadastrar cavidade</button></div></div>
+  <div id="cavForm">
+    <div class="card"><h2>Dados da cavidade</h2>
+      <div class="g2">
+        <div><label class="f" for="cCode">Código da cavidade *</label><input class="t" id="cCode" autocomplete="off" placeholder="Ex.: SL_0044"></div>
+        <div><label class="f" for="cNome">Nome</label><input class="t" id="cNome" autocomplete="off"></div>
+        <div><label class="f" for="cOs">OS / projeto</label><input class="t" id="cOs" autocomplete="off"></div>
+        <div><label class="f" for="cCamp">Campanha</label><input class="t" id="cCamp" autocomplete="off" placeholder="Ex.: 3ª campanha"></div>
+      </div>
+      <label class="f" for="cEq">Equipe</label><input class="t" id="cEq" autocomplete="off">
+      <p class="mute" style="font-size:13px;margin-top:8px">O código entra no nome de cada recurso: CÓDIGO_TIPO_NN.</p>
+    </div>
+    <div class="card"><h2>Planta baixa</h2>
+      <p class="mute" id="plInfo"></p>
+      <img class="plth" id="plThumb" alt="Miniatura da planta baixa" hidden>
+      <div class="row2"><button class="btn pri" id="plBtn" data-act="planta">Carregar planta</button><button class="btn danger" id="plRm" data-act="plrm" hidden>Remover</button></div>
+      <p class="mute" style="font-size:13px;margin-top:10px">Use JPG ou PNG. Se a planta estiver em PDF ou CAD, exporte uma imagem antes do campo.</p>
+    </div>
+    <div class="card"><h2>Aferição da RA</h2>
+      <p>Estenda a trena no piso, meça a referência com a RA e o app calcula o fator de correção das medidas desta cavidade.</p>
+      <div class="g2"><div><label class="f" for="kRef">Referência da trena (m)</label><input class="t" id="kRef" inputmode="decimal" value="1,00"></div><div style="align-self:end"><button class="btn ac" id="kRA" style="width:100%">Aferir com RA</button></div></div>
+      <p id="kInfo" style="margin-top:12px"></p>
+      <div class="row2"><button class="btn" id="kClear" hidden>Remover aferição</button></div>
+    </div>
+    <div class="card"><h2>Exportar</h2>
+      <p class="mute">Arquivos desta cavidade para planilha, relatório e servidor.</p>
+      <div class="exp"><button class="btn" data-act="csv">Planilha (CSV)</button><button class="btn" data-act="png">Planta anotada (PNG)</button><button class="btn" data-act="fotos">Fotos</button></div>
+    </div>
+  </div>
+  <div class="card"><h2>Cavidades neste aparelho</h2><div id="cavList"></div>
+    <div class="row2"><button class="btn" data-act="newcav">Nova cavidade</button><button class="btn danger" data-act="delcav" id="delCav">Excluir cavidade aberta</button></div>
+    <h3>Backup</h3>
+    <p class="mute" id="bkInfo"></p>
+    <div class="exp"><button class="btn" data-act="backup">Fazer backup</button><button class="btn" data-act="restore">Restaurar backup</button></div>
+  </div>
+  <div class="card"><h2>Realidade aumentada</h2><p id="arInfo"></p><p class="mute" style="font-size:13px">Requer Chrome no Android com o Google Play Services para RA (ARCore). A RA precisa de luz e textura no piso: use lanterna de área e evite superfícies molhadas e brilhantes.</p></div>
+</section>
+</main>
+
+<style>
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+nav.tabs button{background:none;border:0;padding:8px 4px 10px;font-size:13px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:60px}
+nav.tabs button[aria-current=page]{color:var(--fe)}
+nav.tabs svg{width:24px;height:24px}
+</style>
+<button class="fab" id="fab" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Recurso</button>
+<nav class="tabs" aria-label="Seções">
+  <button data-tab="rec" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1.4"/><circle cx="4" cy="12" r="1.4"/><circle cx="4" cy="18" r="1.4"/></svg>Recursos</button>
+  <button data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Planta</button>
+  <button data-tab="cav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 20h20M4 20c0-8 3.6-14 8-14s8 6 8 14M9 20c0-3 1.3-5 3-5s3 2 3 5"/></svg>Cavidade</button>
+</nav>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+.sheet>header{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--card);border-bottom:4px solid var(--c,var(--line))}
+.ib{width:44px;height:44px;border-radius:10px;border:0;background:none;display:grid;place-items:center}
+.ib svg{width:24px;height:24px}
+.sheet h2{font-size:24px}
+.sheet .sub{font-size:13px;color:var(--mute)}
+.sheet .body{flex:1;overflow:auto;padding:4px 16px 24px}
+.sheet .body>*{max-width:760px;margin-left:auto;margin-right:auto}
+.fs{border-bottom:1px solid var(--line);padding:16px 0}
+.fs h3{font-size:21px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);font-weight:500;cursor:pointer}
+.chip input:checked+span{border-color:var(--fe);background:var(--fe);color:#fff}
+.chip input:checked+span i{box-shadow:0 0 0 2px #fff}
+.chip input:focus-visible+span{outline:3px solid var(--ac);outline-offset:2px}
+.mbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mbtns .btn{min-height:52px}
+.note{font-size:14px;background:var(--soft);border-radius:10px;padding:8px 12px;margin:10px 0 0}
+output.t{display:flex;align-items:center;background:var(--soft);font-variant-numeric:tabular-nums}
+.minfo{margin-top:12px;font-size:14px;color:var(--mute)}
+.minfo p{margin:2px 0}
+.shape{display:block;width:100%;max-width:340px;height:auto;margin-top:8px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px}
+.posrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.foto{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--soft)}
+.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.foto button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:16px;line-height:1}
+.sheet footer{display:flex;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.sheet footer .grow{flex:1}
+</style>
+<div class="sheet" id="ficha" hidden role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <header><button class="ib" id="fClose" aria-label="Fechar ficha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div><h2 id="fTitle">Novo recurso</h2><div class="sub" id="fSub"></div></div></header>
+  <div class="body">
+    <section class="fs"><h3>Tipo de recurso</h3><div class="chips" id="fTipo"></div>
+      <label class="f" for="fSubt">Subtipo</label><select class="t" id="fSubt"></select></section>
+    <section class="fs"><h3>Medição</h3>
+      <div class="mbtns"><button class="btn ac" id="mArea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8l7-4 9 6-3 10-11-2z"/></svg>Área (RA)</button><button class="btn ac" id="mLen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17L21 7M3 17l1-4M3 17l4 1M21 7l-4-1M21 7l-1 4"/></svg>Comprimento (RA)</button></div>
+      <p class="note" id="arNote" hidden></p>
+      <div class="g2">
+        <div><label class="f" for="fArea">Área (m²)</label><input class="t" id="fArea" inputmode="decimal" autocomplete="off"></div>
+        <div><label class="f" for="fLen">Comprimento (m)</label><input class="t" id="fLen" inputmode="decimal" autocomplete="off"></div>
+        <div><label class="f" for="fEsp">Espessura máxima (cm)</label><input class="t" id="fEsp" inputmode="decimal" autocomplete="off"></div>
+        <div><span class="f">Volume estimado</span><output class="t" id="fVol">—</output></div>
+      </div>
+      <div class="minfo" id="mInfo"></div>
+    </section>
+    <section class="fs"><h3>Condição</h3>
+      <span class="f">Estado</span><div class="chips" id="fEst"></div>
+      <span class="f">Umidade do substrato</span><div class="chips" id="fUmi"></div></section>
+    <section class="fs"><h3>Posição na planta</h3>
+      <div class="posrow"><span id="fPos">Não marcada</span><button class="btn" id="fPick">Marcar na planta</button></div></section>
+    <section class="fs"><h3>Fauna e observações</h3>
+      <label class="f" for="fFauna">Fauna associada ao recurso</label><textarea class="t" id="fFauna" rows="2" placeholder="Ex.: Collembola, ácaros, larvas de Diptera"></textarea>
+      <label class="f" for="fObs">Observações</label><textarea class="t" id="fObs" rows="3"></textarea></section>
+    <section class="fs" style="border:0"><h3>Fotos</h3><div class="fotos" id="fFotos"></div>
+      <div class="row2"><button class="btn" id="fCam">Fotografar</button><button class="btn" id="fGal">Da galeria</button></div></section>
+  </div>
+  <footer><button class="btn danger" id="fDel">Excluir</button><button class="btn pri grow" id="fSave">Salvar recurso</button></footer>
+</div>
+
+<style>
+#ar{position:fixed;inset:0;z-index:50;background:#0b0806;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));font-family:Barlow,system-ui,sans-serif}
+.artop{display:flex;flex-direction:column;align-items:center;gap:8px}
+.arrow{display:flex;justify-content:space-between;align-items:center;width:100%}
+.arrow b{font-family:'Barlow Condensed',Barlow,sans-serif;font-size:22px;text-shadow:0 1px 6px #000}
+.arst{padding:6px 14px;border-radius:99px;background:#000b;font-weight:600;font-size:15px;text-align:center;max-width:420px}
+.arst[data-s=ok]{background:#0b8277ee}
+.arst[data-s=lost]{background:#b4561cee}
+.arhint{margin:0;max-width:420px;text-align:center;font-size:14px;background:#0009;padding:6px 10px;border-radius:8px}
+.arcross{position:absolute;left:50%;top:50%;width:36px;height:36px;transform:translate(-50%,-50%);pointer-events:none;background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat;opacity:.8;filter:drop-shadow(0 0 2px #000)}
+.arval{text-align:center;font-family:'Barlow Condensed',Barlow,sans-serif;font-size:46px;font-weight:700;line-height:1;text-shadow:0 2px 10px #000;font-variant-numeric:tabular-nums}
+.arval small{display:block;font-family:Barlow,sans-serif;font-size:15px;font-weight:600;margin-top:6px}
+.arbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-top:14px}
+.arbar .add{width:80px;height:80px;border-radius:50%;border:4px solid #fff;background:#0b8277;color:#fff;font-size:38px;line-height:1;box-shadow:0 2px 12px #000a}
+.sm{min-height:50px;padding:0 14px;border-radius:12px;border:0;background:#000b;color:#fff;font-weight:700}
+.sm:disabled{opacity:.4}
+.arbar .sm:last-child{background:#0b8277}
+</style>
+<style>#ar:xr-overlay{background:transparent}</style>
+<div id="ar" hidden>
+  <div class="artop">
+    <div class="arrow"><button class="sm" id="arCancel">Cancelar</button><b id="arMode">Área</b><span style="width:86px"></span></div>
+    <div class="arst" id="arSt" data-s="start">Abrindo a câmera…</div>
+    <p class="arhint" id="arHint"></p>
+  </div>
+  <div class="arcross" id="arCross" aria-hidden="true"></div>
+  <div>
+    <div class="arval"><span id="arBig">—</span><small id="arSmall"></small></div>
+    <div class="arbar"><button class="sm" id="arUndo">Desfazer</button><button class="add" id="arAdd" aria-label="Marcar ponto">+</button><button class="sm" id="arDone">Concluir</button></div>
+  </div>
+</div>
+
+<style>
+.dlg{position:fixed;inset:0;z-index:60;background:#0009;display:grid;place-items:center;padding:20px}
+.dlg>div{background:var(--card);border-radius:14px;padding:20px;max-width:400px;width:100%}
+.dlg .row2{justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;background:#1f1510;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;font-size:15px;max-width:calc(100% - 32px);box-shadow:0 4px 16px #0005;transition:opacity .2s;opacity:0;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+<div class="dlg" id="dlg" hidden><div role="alertdialog" aria-modal="true" aria-labelledby="dlgT"><p id="dlgT"></p><div class="row2"><button class="btn" id="dlgNo">Cancelar</button><button class="btn pri" id="dlgYes">Confirmar</button></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="inPlanta" accept="image/*" hidden>
+<input type="file" id="inCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="inGal" accept="image/*" multiple hidden>
+<input type="file" id="inBk" accept=".json,application/json" hidden>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(n,d=3)=>n==null||isNaN(n)?'':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const num=v=>{const s=String(v??'').trim().replace(/\s/g,'').replace(',','.');if(!s)return null;const n=parseFloat(s);return isFinite(n)?n:null};
+const pad=n=>String(n).padStart(2,'0');
+const nowStr=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const today=()=>nowStr().slice(0,10);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const safe=s=>String(s||'CAV').replace(/[^A-Za-z0-9_.-]+/g,'_');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+const TIPOS={
+ GUA:{n:'Guano',c:'#8a5a2b',sub:['Hematófago','Insetívoro','Frugívoro','Misto','Indeterminado','De ave']},
+ DVE:{n:'Detrito vegetal',c:'#3f8a3a',sub:['Folhiço','Galhos e troncos','Frutos e sementes','Particulado/misto']},
+ RAI:{n:'Raízes',c:'#c08a10',sub:['Pendentes do teto','Na parede','No piso']},
+ CAR:{n:'Carcaça / restos',c:'#b23a48',sub:['Vertebrado','Invertebrado']},
+ FEZ:{n:'Fezes de outros animais',c:'#6a4c93',sub:['Mamífero não voador','Ave','Réptil ou anfíbio','Indeterminado']},
+ OUT:{n:'Outro',c:'#5b6770',sub:['Biofilme / colônia microbiana','Matéria orgânica no sedimento','Outro']}
+};
+const ORD=Object.keys(TIPOS);
+const ESTADOS=['Fresco','Seco','Antigo/compactado','Em decomposição'];
+const UMID=['Seco','Úmido','Encharcado'];
+const T=t=>TIPOS[t]||TIPOS.OUT;
+
+/* ---------- armazenamento (IndexedDB, com memória como reserva) ---------- */
+let DB=null;
+function openDB(){return new Promise((res,rej)=>{try{const r=indexedDB.open('mapa-trofico',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('cavs'))d.createObjectStore('cavs',{keyPath:'id'});if(!d.objectStoreNames.contains('recs'))d.createObjectStore('recs',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('bloqueado'))}catch(e){rej(e)}})}
+function idb(store,mode,fn){return new Promise((res,rej)=>{try{const t=DB.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error||new Error('falha'))}catch(e){rej(e)}})}
+function storeFail(e){$('#storeWarn').hidden=false;console.warn(e)}
+async function dbPut(st,o){if(!DB)return;try{await idb(st,'readwrite',s=>s.put(o))}catch(e){storeFail(e);toast('Falha ao gravar no aparelho')}}
+async function dbDel(st,id){if(!DB)return;try{await idb(st,'readwrite',s=>s.delete(id))}catch(e){storeFail(e)}}
+async function dbAll(st){return DB?idb(st,'readonly',s=>s.getAll()):[]}
+
+const S={cavs:[],recs:[],cur:null,tab:'rec',draft:null,dirty:false,pick:false,pickXY:null,zoom:1,ar:false,arWhy:'verificando…',prevTab:'rec'};
+const cav=()=>S.cavs.find(c=>c.id===S.cur)||null;
+const recsOf=id=>S.recs.filter(r=>r.cav===id).sort((a,b)=>ORD.indexOf(a.tipo)-ORD.indexOf(b.tipo)||(a.nn||0)-(b.nn||0));
+const pinLab=r=>(r.tipo||'O')[0]+(r.nn||'');
+const URLS=new Map();
+function burl(k,b){if(!b)return'';const o=URLS.get(k);if(o&&o.b===b)return o.u;if(o)URL.revokeObjectURL(o.u);const u=URL.createObjectURL(b);URLS.set(k,{b,u});return u}
+function calc(r){const kA=r.metA==='RA'?(r.kA||1):1,kL=r.metL==='RA'?(r.kL||1):1;const aC=r.area!=null?r.area*kA*kA:null,lC=r.len!=null?r.len*kL:null;return{aC,lC,kA,kL,vol:aC!=null&&r.esp!=null?aC*r.esp*10:null}}
+
+/* ---------- interface ---------- */
+let tT;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('on'),2800)}
+function ask(msg,yes='Confirmar'){return new Promise(res=>{$('#dlgT').textContent=msg;$('#dlgYes').textContent=yes;$('#dlg').hidden=false;$('#dlgYes').focus();const done=v=>{$('#dlg').hidden=true;$('#dlgYes').onclick=$('#dlgNo').onclick=null;res(v)};$('#dlgYes').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false)})}
+
+function go(t){S.tab=t;for(const v of ['rec','map','cav'])$('#v-'+v).hidden=v!==t;$$('nav.tabs button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));$('#fab').hidden=!(t==='rec'&&cav());if(t==='map')renderMap();if(t==='cav')renderCav();window.scrollTo(0,0)}
+function setCur(id){S.cur=id;LS.set('mt-cur',id||'');S.zoom=1;renderAll()}
+function renderAll(){renderHead();renderRec();renderMap();renderCav();$('#fab').hidden=!(S.tab==='rec'&&cav())}
+
+function renderHead(){const c=cav();$('#cavName').textContent=c?(c.code||'Sem código'):'Mapa Trófico';$('#cavSub').textContent=c?([c.nome,c.os,c.camp].filter(Boolean).join(' · ')||'Toque para preencher os dados da cavidade'):'Recursos tróficos em cavidades';const p=$('#arPill');p.textContent=S.ar?'RA disponível':'RA indisponível';p.dataset.ok=S.ar?'1':'0'}
+
+const CAVE_SVG='<svg viewBox="0 0 160 90" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 84h148M18 84c0-40 26-68 62-68s62 28 62 68"/><path d="M52 74l12-14 22 4 14 10-20 6z" stroke="#0b8277" stroke-dasharray="1 0" fill="#0b827722"/><g fill="#0b8277" stroke="none"><circle cx="52" cy="74" r="4"/><circle cx="64" cy="60" r="4"/><circle cx="86" cy="64" r="4"/><circle cx="100" cy="74" r="4"/><circle cx="80" cy="80" r="4"/></g></svg>';
+
+function renderRec(){
+ const c=cav(),box=$('#recList'),sum=$('#resumo');
+ if(!c){sum.hidden=true;box.innerHTML=`<div class="empty">${CAVE_SVG}<h2>Comece pela cavidade</h2><p>Cadastre o código, a OS e a campanha e carregue a planta baixa antes de entrar. Depois, cada recurso vira uma ficha com medida por RA e posição na planta.</p><div class="row2"><button class="btn pri" data-act="newcav">Cadastrar cavidade</button><button class="btn" data-act="demo">Ver com dados de exemplo</button></div></div>`;return}
+ const rs=recsOf(c.id);
+ if(!rs.length){sum.hidden=true;box.innerHTML=`<div class="empty">${CAVE_SVG}<h2>Nenhum recurso nesta cavidade</h2><p>Toque em <b>+ Recurso</b> para abrir a ficha: tipo, medida por RA, posição na planta e fotos.</p></div>`;return}
+ const ag={};for(const r of rs){const a=ag[r.tipo]||(ag[r.tipo]={n:0,a:0,l:0});const k=calc(r);a.n++;a.a+=k.aC||0;a.l+=k.lC||0}
+ const tot=Object.values(ag).reduce((s,x)=>s+x.a,0),used=ORD.filter(t=>ag[t]);
+ sum.hidden=false;
+ sum.innerHTML=`<div class="vh"><h2>${rs.length} recurso${rs.length>1?'s':''}</h2><span class="mute">área total ${nf(tot)} m²</span></div>`+(tot>0?`<div class="stackbar" role="img" aria-label="Proporção da área por tipo">${used.filter(t=>ag[t].a>0).map(t=>`<i style="--c:${T(t).c};width:${(ag[t].a/tot*100).toFixed(2)}%"></i>`).join('')}</div>`:'')+`<div class="sumg"><span class="h">Tipo</span><span class="h n">n</span><span class="h n">Área (m²)</span><span class="h n">Compr. (m)</span>${used.map(t=>`<b><i style="--c:${T(t).c}"></i>${T(t).n}</b><span class="n">${ag[t].n}</span><span class="n">${ag[t].a?nf(ag[t].a):'—'}</span><span class="n">${ag[t].l?nf(ag[t].l,2):'—'}</span>`).join('')}</div>`;
+ box.innerHTML=rs.map(r=>{const k=calc(r);const val=k.aC!=null?nf(k.aC)+' m²':k.lC!=null?nf(k.lC,2)+' m':'sem medida';const met=r.area!=null?r.metA:r.len!=null?r.metL:'';const tag=[met,r.px!=null?'na planta':'sem posição',r.fotos&&r.fotos.length?r.fotos.length+(r.fotos.length>1?' fotos':' foto'):''].filter(Boolean).join(' · ');return `<button class="rrow" data-open="${esc(r.id)}"><i class="sw" style="--c:${T(r.tipo).c}"></i><span class="rm"><b>${esc(r.code)}</b><span>${esc([T(r.tipo).n,r.sub,r.estado].filter(Boolean).join(' · '))}</span></span><span class="rv">${val}<small>${esc(tag)}</small></span></button>`}).join('');
+}
+
+function renderMap(){
+ const c=cav(),has=!!(c&&c.planta);
+ $('#mapEmpty').hidden=has;$('#mapWrap').hidden=!has;$('#pickbar').hidden=!S.pick;$('#pickOk').disabled=!S.pickXY;
+ if(!has){$('#mapEmpty').innerHTML=c?`${CAVE_SVG}<h2>Sem planta baixa</h2><p>Carregue a planta da cavidade como imagem. Os recursos aparecem nela como pinos coloridos por tipo.</p><div class="row2"><button class="btn pri" data-act="planta">Carregar planta</button></div>`:`${CAVE_SVG}<h2>Nenhuma cavidade aberta</h2><p>Cadastre a cavidade na aba Cavidade.</p>`;return}
+ const img=$('#mapimg'),u=burl('pl-'+c.id,c.planta);if(img.getAttribute('src')!==u)img.src=u;
+ $('#mapin').style.width=(S.zoom*100)+'%';$('#zLbl').textContent=Math.round(S.zoom*100)+'%';$('#mapin').classList.toggle('pick',S.pick);
+ const rs=recsOf(c.id).filter(r=>r.px!=null&&!(S.pick&&S.draft&&r.id===S.draft.id));
+ let h=rs.map(r=>`<button class="pin" style="left:${(r.px*100).toFixed(2)}%;top:${(r.py*100).toFixed(2)}%;--c:${T(r.tipo).c}" data-open="${esc(r.id)}" aria-label="${esc(r.code)}">${esc(pinLab(r))}</button>`).join('');
+ const dp=S.pick?(S.pickXY||(S.draft&&S.draft.px!=null?[S.draft.px,S.draft.py]:null)):null;
+ if(dp)h+=`<span class="pin draft" style="left:${(dp[0]*100).toFixed(2)}%;top:${(dp[1]*100).toFixed(2)}%;--c:${S.draft&&S.draft.tipo?T(S.draft.tipo).c:'#0b8277'}"></span>`;
+ $('#pins').innerHTML=h;
+ const used=ORD.filter(t=>rs.some(r=>r.tipo===t));
+ $('#legend').innerHTML=used.length?used.map(t=>`<span><i style="--c:${T(t).c}"></i>${T(t).n} (${rs.filter(r=>r.tipo===t).length})</span>`).join(''):'<span class="mute">Nenhum recurso posicionado ainda.</span>';
+}
+function zoom(z){const b=$('#mapbox');const cx=(b.scrollLeft+b.clientWidth/2)/(b.scrollWidth||1),cy=(b.scrollTop+b.clientHeight/2)/(b.scrollHeight||1);S.zoom=Math.min(6,Math.max(1,z));renderMap();requestAnimationFrame(()=>{b.scrollLeft=cx*b.scrollWidth-b.clientWidth/2;b.scrollTop=cy*b.scrollHeight-b.clientHeight/2})}
+const ZS=[1,1.5,2,3,4,6];
+
+function renderCav(){
+ const c=cav();$('#cavForm').hidden=!c;$('#cavNone').hidden=!!c;$('#delCav').hidden=!c;
+ $('#cavList').innerHTML=S.cavs.length?S.cavs.map(x=>`<button class="crow${x.id===S.cur?' on':''}" data-cav="${esc(x.id)}"><b>${esc(x.code||'Sem código')}</b><span>${esc([x.nome,x.camp].filter(Boolean).join(' · ')||'—')}</span><small>${S.recs.filter(r=>r.cav===x.id).length} rec.</small></button>`).join(''):'<p class="mute">Nenhuma cavidade cadastrada.</p>';
+ $('#arInfo').textContent=S.ar?'Este aparelho abre a medição por RA.':'Indisponível aqui: '+S.arWhy;
+ const lb=LS.get('mt-bk');$('#bkInfo').textContent='Os dados de todas as cavidades ficam só neste aparelho. '+(lb?'Último backup: '+lb+'.':'Nenhum backup feito ainda.')+' Faça backup ao fim de cada dia de campo.';
+ if(!c)return;
+ for(const [id,k] of [['cCode','code'],['cNome','nome'],['cOs','os'],['cCamp','camp'],['cEq','eq']]){const el=$('#'+id);if(document.activeElement!==el)el.value=c[k]||''}
+ const has=!!c.planta;$('#plThumb').hidden=!has;if(has)$('#plThumb').src=burl('pl-'+c.id,c.planta);$('#plBtn').textContent=has?'Trocar planta':'Carregar planta';$('#plRm').hidden=!has;
+ $('#plInfo').textContent=has?`Imagem de ${c.plW||'?'} × ${c.plH||'?'} px.`:'Nenhuma planta carregada.';
+ $('#kInfo').innerHTML=c.k?`Fator atual <b>${nf(c.k,3)}</b>: a RA mediu ${nf(c.kMed,3)} m para ${nf(c.kRef,2)} m de trena (${esc(c.kData)}). Comprimentos medidos por RA são multiplicados por ${nf(c.k,3)} e áreas por ${nf(c.k*c.k,3)}.`:'Sem aferição nesta cavidade: as medidas por RA ficam sem correção.';
+ $('#kRA').disabled=!S.ar;$('#kClear').hidden=!c.k;
+}
+
+/* ---------- ficha ---------- */
+const chips=(name,opts,val)=>opts.map(o=>{const v=o.v??o,l=o.l??o;return `<label class="chip"><input type="radio" name="${name}" value="${esc(v)}"${v===val?' checked':''}><span>${o.c?`<i style="--c:${o.c}"></i>`:''}${esc(l)}</span></label>`}).join('');
+function openFicha(id){
+ const c=cav();if(!c)return;const r=id?S.recs.find(x=>x.id===id):null;
+ S.draft=r?{...JSON.parse(JSON.stringify({...r,fotos:null})),fotos:[...(r.fotos||[])]}:{id:uid(),cav:c.id,tipo:null,sub:'',estado:'',umid:'',area:null,perim:null,len:null,metA:'',metL:'',kA:1,kL:1,ptsA:null,ptsL:null,esp:null,px:null,py:null,fauna:'',obs:'',data:nowStr(),fotos:[]};
+ S.isNew=!r;S.dirty=false;fillFicha();$('#ficha').hidden=false;$('#ficha .body').scrollTop=0;
+}
+function fillFicha(){
+ const d=S.draft;
+ $('#fTitle').textContent=S.isNew?'Novo recurso':d.code;$('#fSub').textContent=(cav()?.code||'')+' · '+d.data;
+ $('#ficha').style.setProperty('--c',d.tipo?T(d.tipo).c:'var(--line)');
+ $('#fTipo').innerHTML=chips('tipo',ORD.map(k=>({v:k,l:T(k).n,c:T(k).c})),d.tipo);
+ fillSub();
+ $('#fEst').innerHTML=chips('estado',ESTADOS,d.estado);$('#fUmi').innerHTML=chips('umid',UMID,d.umid);
+ $('#fArea').value=d.area!=null?nf(d.area):'';$('#fLen').value=d.len!=null?nf(d.len,2):'';$('#fEsp').value=d.esp!=null?String(d.esp).replace('.',','):'';
+ $('#fFauna').value=d.fauna||'';$('#fObs').value=d.obs||'';
+ $('#fDel').hidden=S.isNew;
+ $('#mArea').disabled=$('#mLen').disabled=!S.ar;$('#arNote').hidden=S.ar;$('#arNote').textContent='RA indisponível: '+S.arWhy+' Digite a medida feita com trena.';
+ updMeas();updPos();renderFotos();
+}
+function fillSub(){const d=S.draft,opts=d.tipo?T(d.tipo).sub:[];if(d.sub&&!opts.includes(d.sub))d.sub='';$('#fSubt').innerHTML=`<option value="">${d.tipo?'Selecione':'Escolha o tipo primeiro'}</option>`+opts.map(o=>`<option${o===d.sub?' selected':''}>${esc(o)}</option>`).join('');$('#fSubt').disabled=!d.tipo}
+function updMeas(){
+ const d=S.draft,k=calc(d),lines=[];
+ if(d.area!=null){lines.push(`<p><b>Área</b> · ${esc(d.metA||'Manual')}${d.metA==='RA'?` · perímetro ${nf(d.perim,2)} m`:''}${k.kA!==1?` · corrigida ${nf(k.aC)} m² (fator ${nf(k.kA,3)})`:''}</p>`)}
+ if(d.len!=null){lines.push(`<p><b>Comprimento</b> · ${esc(d.metL||'Manual')}${k.kL!==1?` · corrigido ${nf(k.lC,2)} m (fator ${nf(k.kL,3)})`:''}</p>`)}
+ const P=d.ptsA&&d.metA==='RA'?d.ptsA:d.ptsL&&d.metL==='RA'?d.ptsL:null;
+ $('#mInfo').innerHTML=lines.join('')+(P?shapeSVG(P,P===d.ptsA):'');
+ $('#mInfo').style.setProperty('--c',d.tipo?T(d.tipo).c:'#0b8277');
+ $('#fVol').textContent=k.vol!=null?nf(k.vol,1)+' L':'—';
+}
+function updPos(){const d=S.draft,c=cav();$('#fPos').textContent=d.px!=null?`Marcada (x ${nf(d.px*100,0)}%, y ${nf(d.py*100,0)}%)`:c&&c.planta?'Não marcada':'Sem planta carregada';$('#fPick').textContent=d.px!=null?'Remarcar':'Marcar na planta';$('#fPick').disabled=!(c&&c.planta)}
+function renderFotos(){const d=S.draft;$('#fFotos').innerHTML=d.fotos.map((b,i)=>`<div class="foto"><img src="${burl('ft-'+d.id+'-'+i+'-'+b.size,b)}" alt="Foto ${i+1}"><button data-rmfoto="${i}" aria-label="Remover foto ${i+1}">✕</button></div>`).join('')||'<p class="mute" style="grid-column:1/-1;margin:0">Nenhuma foto. Inclua uma escala na imagem.</p>'}
+async function closeFicha(force){if(!force&&S.dirty&&!await ask('Descartar as alterações desta ficha?','Descartar'))return;$('#ficha').hidden=true;S.draft=null;S.dirty=false}
+async function saveFicha(){
+ const d=S.draft,c=cav();if(!d.tipo){toast('Escolha o tipo do recurso');$('#fTipo').scrollIntoView({block:'center'});return}
+ const old=S.recs.find(x=>x.id===d.id);
+ if(!old||old.tipo!==d.tipo){const used=S.recs.filter(x=>x.cav===c.id&&x.tipo===d.tipo&&x.id!==d.id).map(x=>x.nn||0);d.nn=(used.length?Math.max(...used):0)+1}
+ d.code=`${c.code||'CAV'}_${d.tipo}_${pad(d.nn)}`;d.mod=nowStr();
+ const rec={...d,fotos:[...d.fotos]};
+ if(old)Object.assign(old,rec);else S.recs.push(rec);
+ await dbPut('recs',rec);await closeFicha(true);renderAll();toast('Salvo: '+rec.code);
+}
+async function delRec(){const d=S.draft;if(!await ask(`Excluir ${d.code}? Esta ação não pode ser desfeita.`,'Excluir'))return;S.recs=S.recs.filter(r=>r.id!==d.id);await dbDel('recs',d.id);await closeFicha(true);renderAll();toast('Recurso excluído')}
+async function shrink(f,max,q){const bmp=await createImageBitmap(f);const s=Math.min(1,max/Math.max(bmp.width,bmp.height));const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*s);cv.height=Math.round(bmp.height*s);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);if(bmp.close)bmp.close();return new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/jpeg',q))}
+async function addFotos(files){for(const f of files){try{S.draft.fotos.push(await shrink(f,1920,.82))}catch(e){S.draft.fotos.push(f)}}S.dirty=true;renderFotos()}
+
+/* forma medida, projetada no plano do recurso */
+function shapeSVG(P,closed){
+ if(!P||P.length<2)return'';
+ let n=[0,1,0];
+ if(closed&&P.length>=3){const o=P[0];let s=[0,0,0];for(let i=0;i<P.length;i++)s=add(s,cross(sub(P[i],o),sub(P[(i+1)%P.length],o)));if(vlen(s)>1e-9)n=nrm(s)}
+ else{const d=sub(P[P.length-1],P[0]);if(Math.hypot(d[0],d[2])<.3*vlen(d)){const w=cross(d,[0,1,0]);n=vlen(w)>1e-9?nrm(w):[0,0,1]}}
+ const u=nrm(cross(n,Math.abs(n[1])<.9?[0,1,0]:[1,0,0])),v=cross(n,u),Q=P.map(p=>[dot(p,u),dot(p,v)]);
+ const xs=Q.map(q=>q[0]),ys=Q.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const W=320,H=170,pd=20,bh=22,s=Math.min((W-2*pd)/Math.max(x1-x0,1e-3),(H-2*pd-bh)/Math.max(y1-y0,1e-3));
+ const ox=pd+((W-2*pd)-(x1-x0)*s)/2,oy=pd+((H-2*pd-bh)-(y1-y0)*s)/2,X=x=>(ox+(x-x0)*s).toFixed(1),Y=y=>(oy+(y-y0)*s).toFixed(1);
+ const nice=[.02,.05,.1,.2,.25,.5,1,2,5,10,20],tg=(W-2*pd)/s*.3,sb=nice.reduce((b,c)=>c<=tg?c:b,nice[0]),sp=(sb*s).toFixed(1);
+ return `<svg class="shape" viewBox="0 0 ${W} ${H}" role="img" aria-label="Forma medida pela RA, vista de cima"><${closed?'polygon':'polyline'} points="${Q.map(q=>X(q[0])+','+Y(q[1])).join(' ')}" fill="${closed?'var(--c)':'none'}" fill-opacity=".2" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${Q.map(q=>`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="3.5" fill="var(--c)"/>`).join('')}<path d="M${pd} ${H-14}h${sp}M${pd} ${H-19}v10M${(pd+ +sp).toFixed(1)} ${H-19}v10" stroke="currentColor" stroke-width="2"/><text x="${(pd+ +sp+8).toFixed(1)}" y="${H-9}" font-size="13" fill="currentColor" font-family="Barlow,sans-serif">${String(sb).replace('.',',')} m</text></svg>`;
+}
+
+/* ---------- geometria ---------- */
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],vlen=a=>Math.hypot(a[0],a[1],a[2]),nrm=a=>scl(a,1/(vlen(a)||1)),dist=(a,b)=>vlen(sub(a,b));
+function measure(P,closed){let L=0;for(let i=1;i<P.length;i++)L+=dist(P[i-1],P[i]);if(!closed)return{len:L};if(P.length<3)return{area:0,perim:P.length===2?2*L:0};const o=P[0];let s=[0,0,0];for(let i=0;i<P.length;i++)s=add(s,cross(sub(P[i],o),sub(P[(i+1)%P.length],o)));return{area:vlen(s)/2,perim:L+dist(P[P.length-1],P[0])}}
+
+/* ---------- realidade aumentada (WebXR + hit-test) ---------- */
+const AR={s:null,gl:null,ref:null,hts:null,mode:'area',pts:[],hit:null,st:'',done:null,res:null,ov:false,lb:'',ls:''};
+const MODES={area:{t:'Área',h:'Contorne a mancha pela borda, sem pisar no recurso. Mínimo de 3 pontos.',min:3},linha:{t:'Comprimento',h:'Marque o início e o fim. Em formas curvas, marque pontos ao longo.',min:2},aferir:{t:'Aferição',h:'Estenda a trena no piso e marque as duas pontas da referência.',min:2,max:2}};
+const STXT={start:'Abrindo a câmera…',search:'Procurando superfície: aponte para o piso iluminado e mova devagar',ok:'Superfície detectada',lost:'Rastreamento perdido: ilumine a área e mova devagar'};
+async function arCheck(){
+ let fr=false;try{fr=window.top!==window}catch(e){fr=true}
+ const inst='Abra o app pelo endereço instalado, no Chrome do Android.';
+ if(fr){S.arWhy='esta prévia roda dentro do Claude, que não libera a câmera. '+inst;return false}
+ if(!/^https?:$/.test(location.protocol)){S.arWhy='o app foi aberto como arquivo no celular, e o Chrome só libera a RA para páginas abertas por um endereço https.';return false}
+ if(!window.isSecureContext){S.arWhy='a página precisa ser aberta por um endereço https.';return false}
+ if(!navigator.xr){S.arWhy='este navegador não tem WebXR. Use o Chrome no Android (iPhone não é compatível).';return false}
+ try{const ok=await navigator.xr.isSessionSupported('immersive-ar');if(!ok)S.arWhy='este aparelho não oferece RA no navegador. Instale ou atualize o Google Play Services para RA (ARCore).';return ok}catch(e){S.arWhy='o navegador bloqueou a RA.';return false}
+}
+const VS='attribute vec3 p;uniform mat4 P,V,M;void main(){gl_Position=P*V*M*vec4(p,1.0);}',FS='precision mediump float;uniform vec4 c;void main(){gl_FragColor=c;}';
+function glInit(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);AR.prog=pr;AR.u={P:gl.getUniformLocation(pr,'P'),V:gl.getUniformLocation(pr,'V'),M:gl.getUniformLocation(pr,'M'),c:gl.getUniformLocation(pr,'c')};AR.a=gl.getAttribLocation(pr,'p');AR.buf=gl.createBuffer()}
+const I4=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+function ring(r1,r2,n){const v=[];for(let i=0;i<=n;i++){const a=i/n*Math.PI*2,c=Math.cos(a),s=Math.sin(a);v.push(r1*c,0,r1*s,r2*c,0,r2*s)}return new Float32Array(v)}
+function disc(r,n){const v=[0,0,0];for(let i=0;i<=n;i++){const a=i/n*Math.PI*2;v.push(r*Math.cos(a),0,r*Math.sin(a))}return new Float32Array(v)}
+const RING=ring(.03,.04,40),DOT=disc(.005,12),DISC=disc(.011,20);
+const hpos=m=>[m[12],m[13],m[14]],hnor=m=>nrm([m[4],m[5],m[6]]);
+function ribbon(a,b,n,hw){const d=nrm(sub(b,a));let w=cross(d,n);if(vlen(w)<1e-6)w=cross(d,[1,0,0]);w=scl(nrm(w),hw);const L=scl(n,.002),A=add(a,L),B=add(b,L),p1=add(A,w),p2=sub(A,w),p3=add(B,w),p4=sub(B,w);return[...p1,...p2,...p3,...p3,...p2,...p4]}
+function gdraw(v,mode,col,M){const gl=AR.gl;gl.uniformMatrix4fv(AR.u.M,false,M||I4);gl.uniform4fv(AR.u.c,col);gl.bindBuffer(gl.ARRAY_BUFFER,AR.buf);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(AR.a);gl.vertexAttribPointer(AR.a,3,gl.FLOAT,false,0,0);gl.drawArrays(mode,0,v.length/3)}
+function drawScene(Pm,Vm){
+ const gl=AR.gl;gl.useProgram(AR.prog);gl.uniformMatrix4fv(AR.u.P,false,Pm);gl.uniformMatrix4fv(AR.u.V,false,Vm);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+ const pts=AR.pts,hit=AR.hit,C=[.18,.85,.78,1],W=[1,1,1,.9],F=[1,1,1,.35],mx=MODES[AR.mode].max;
+ const v=[];for(let i=1;i<pts.length;i++)v.push(...ribbon(pts[i-1].p,pts[i].p,pts[i].n,.004));if(v.length)gdraw(new Float32Array(v),gl.TRIANGLES,C);
+ if(hit&&pts.length&&(!mx||pts.length<mx)){const hp=hpos(hit),hn=hnor(hit);gdraw(new Float32Array(ribbon(pts[pts.length-1].p,hp,hn,.003)),gl.TRIANGLES,W);if(AR.mode==='area'&&pts.length>=2)gdraw(new Float32Array(ribbon(hp,pts[0].p,hn,.002)),gl.TRIANGLES,F)}
+ else if(AR.mode==='area'&&pts.length>=3)gdraw(new Float32Array(ribbon(pts[pts.length-1].p,pts[0].p,pts[0].n,.002)),gl.TRIANGLES,F);
+ for(const q of pts)gdraw(DISC,gl.TRIANGLE_FAN,C,q.m);
+ if(hit){gdraw(RING,gl.TRIANGLE_STRIP,[1,1,1,.95],hit);gdraw(DOT,gl.TRIANGLE_FAN,[1,1,1,.95],hit)}
+}
+function arStatus(st){if(st===AR.st)return;AR.st=st;const e=$('#arSt');e.textContent=STXT[st];e.dataset.s=st;$('#arCross').hidden=st==='ok'}
+function arRead(){
+ const P=AR.pts.map(q=>q.p),mx=MODES[AR.mode].max,live=AR.hit&&(!mx||P.length<mx)?[...P,hpos(AR.hit)]:P;let big='—',small='';
+ if(AR.mode==='area'){const m=measure(live,true);big=live.length>=3?nf(m.area)+' m²':'—';small=`${P.length} ponto${P.length===1?'':'s'} · perímetro ${nf(m.perim,2)} m`}
+ else{const m=measure(live,false);big=live.length>=2?nf(m.len,AR.mode==='aferir'?3:2)+' m':'—';small=`${P.length} ponto${P.length===1?'':'s'}`}
+ if(big!==AR.lb){$('#arBig').textContent=big;AR.lb=big}if(small!==AR.ls){$('#arSmall').textContent=small;AR.ls=small}
+ $('#arDone').disabled=P.length<MODES[AR.mode].min;$('#arUndo').disabled=!P.length;$('#arAdd').disabled=!!mx&&P.length>=mx;
+}
+function arFrame(t,frame){
+ const s=frame.session;s.requestAnimationFrame(arFrame);const gl=AR.gl,layer=s.renderState.baseLayer;if(!gl||!layer)return;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ const pose=frame.getViewerPose(AR.ref);AR.hit=null;
+ if(!pose){arStatus('lost');arRead();return}
+ const hits=AR.hts?frame.getHitTestResults(AR.hts):[];if(hits.length){const hp=hits[0].getPose(AR.ref);if(hp)AR.hit=hp.transform.matrix}
+ arStatus(pose.emulatedPosition?'lost':AR.hit?'ok':'search');
+ for(const view of pose.views){const vp=layer.getViewport(view);gl.viewport(vp.x,vp.y,vp.width,vp.height);drawScene(view.projectionMatrix,view.transform.inverse.matrix)}
+ arRead();
+}
+let flashT;function arFlash(m){const e=$('#arHint');e.textContent=m;clearTimeout(flashT);flashT=setTimeout(()=>{e.textContent=MODES[AR.mode].h},2200)}
+function arAdd(){const mx=MODES[AR.mode].max;if(mx&&AR.pts.length>=mx)return;if(!AR.hit){arFlash('Sem superfície na mira. Ilumine o piso e mova devagar.');return}const m=Float32Array.from(AR.hit);AR.pts.push({p:hpos(m),n:hnor(m),m});try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}arRead()}
+function arResult(){const P=AR.pts.map(q=>q.p.map(x=>+x.toFixed(4)));return{mode:AR.mode,pts:P,...measure(P,AR.mode==='area')}}
+function arEnd(){try{AR.hts&&AR.hts.cancel()}catch(e){}$('#ar').hidden=true;if(!AR.ov&&!AR.res&&!AR.cancel&&AR.pts.length>=MODES[AR.mode].min)AR.res=arResult();const cb=AR.done,res=AR.res;Object.assign(AR,{s:null,hts:null,gl:null,done:null,res:null,pts:[],hit:null});if(cb&&res)cb(res)}
+async function arStart(mode,done){
+ if(!S.ar){toast('RA indisponível: '+S.arWhy);return}if(AR.s)return;
+ Object.assign(AR,{mode,pts:[],hit:null,st:'',done,res:null,cancel:false,lb:'',ls:''});
+ const ov=$('#ar');ov.hidden=false;$('#arMode').textContent=MODES[mode].t;$('#arHint').textContent=MODES[mode].h;arStatus('start');arRead();
+ let s;try{s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:ov}})}
+ catch(e){try{s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['hit-test','dom-overlay'],domOverlay:{root:ov}})}catch(e2){ov.hidden=true;toast(e.name==='NotSupportedError'?'O Chrome recusou a RA. Abra o app pelo endereço https e confira se o Google Play Services para RA está atualizado.':'Não foi possível abrir a RA ('+(e.message||e.name||e)+')');return}}
+ AR.s=s;AR.ov=!!s.domOverlayState;s.addEventListener('end',arEnd);if(!AR.ov)s.addEventListener('select',arAdd);
+ try{const cv=document.createElement('canvas'),gl=cv.getContext('webgl',{xrCompatible:true,alpha:true,antialias:true});if(!gl)throw new Error('WebGL indisponível');AR.gl=gl;glInit(gl);s.updateRenderState({baseLayer:new XRWebGLLayer(s,gl)});AR.ref=await s.requestReferenceSpace('local');const viewer=await s.requestReferenceSpace('viewer');AR.hts=await s.requestHitTestSource({space:viewer});s.requestAnimationFrame(arFrame)}
+ catch(e){toast('Falha ao iniciar a RA: '+(e.message||e));AR.cancel=true;try{await s.end()}catch(_){arEnd()}}
+}
+$('#ar').addEventListener('beforexrselect',e=>e.preventDefault());
+$('#arAdd').onclick=arAdd;$('#arUndo').onclick=()=>{AR.pts.pop();arRead()};
+$('#arDone').onclick=()=>{if(AR.pts.length<MODES[AR.mode].min)return;AR.res=arResult();AR.s?AR.s.end():arEnd()};
+$('#arCancel').onclick=()=>{AR.res=null;AR.cancel=true;AR.s?AR.s.end():arEnd()};
+
+/* ---------- planta ---------- */
+async function loadPlanta(f){
+ const c=cav();if(!c||!f)return;
+ if(c.planta&&S.recs.some(r=>r.cav===c.id&&r.px!=null)&&!await ask('Trocar a planta? Os pontos já marcados mantêm a posição relativa e podem não coincidir com o novo desenho.','Trocar'))return;
+ try{const bmp=await createImageBitmap(f);let b=f,w=bmp.width,h=bmp.height;if(Math.max(w,h)>4096||f.size>8e6){const s=Math.min(1,4096/Math.max(w,h)),cv=document.createElement('canvas');cv.width=Math.round(w*s);cv.height=Math.round(h*s);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));w=cv.width;h=cv.height}if(bmp.close)bmp.close();c.planta=b;c.plW=w;c.plH=h;await dbPut('cavs',c);S.zoom=1;renderAll();toast('Planta carregada')}
+ catch(e){toast('Não consegui abrir essa imagem. Use JPG ou PNG.')}
+}
+function startPick(){if(!cav()?.planta){toast('Carregue a planta na aba Cavidade');return}S.pick=true;S.pickXY=null;S.prevTab=S.tab;$('#ficha').hidden=true;go('map')}
+function endPick(ok){if(ok&&S.pickXY){S.draft.px=+S.pickXY[0].toFixed(4);S.draft.py=+S.pickXY[1].toFixed(4);S.dirty=true}S.pick=false;S.pickXY=null;go(S.prevTab==='map'?'map':S.prevTab);renderMap();$('#ficha').hidden=false;updPos()}
+
+/* ---------- exportação ---------- */
+const DLP=(window.claude&&typeof window.claude.use==='function')?Promise.resolve(window.claude.use('downloads')).catch(()=>null):Promise.resolve(null);
+async function saveFile(name,data){
+ const dl=await DLP;
+ if(dl){try{await dl.save({filename:name,data});toast('Arquivo salvo: '+name)}catch(e){const c=e&&e.code;if(c==='declined')return;toast(c==='host_unavailable'?'Este app não salva arquivos; abra no navegador':'Não foi possível salvar ('+(c||e.message||e)+')')}return}
+ const b=data instanceof Blob?data:new Blob([data]),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast('Arquivo gerado: '+name);
+}
+function csv(c){
+ const H=['cavidade','nome_cavidade','os_projeto','campanha','equipe','codigo','data_hora','tipo','subtipo','estado','umidade_substrato','metodo_area','area_m2','fator_afericao_area','area_corrigida_m2','perimetro_m','metodo_comprimento','comprimento_m','fator_afericao_comprimento','comprimento_corrigido_m','espessura_cm','volume_estimado_L','planta_x_pct','planta_y_pct','fauna_associada','observacoes','n_fotos'];
+ const q=v=>{v=v==null?'':String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},d=(v,k=3)=>v==null||isNaN(v)?'':Number(v).toFixed(k).replace('.',',');
+ const rows=recsOf(c.id).map(r=>{const k=calc(r);return[c.code,c.nome,c.os,c.camp,c.eq,r.code,r.data,T(r.tipo).n,r.sub,r.estado,r.umid,r.area!=null?r.metA:'',d(r.area),r.area!=null?d(k.kA,4):'',d(k.aC),d(r.perim,2),r.len!=null?r.metL:'',d(r.len,2),r.len!=null?d(k.kL,4):'',d(k.lC,2),d(r.esp,1),d(k.vol,1),r.px!=null?d(r.px*100,1):'',r.py!=null?d(r.py*100,1):'',r.fauna,r.obs,(r.fotos||[]).length].map(q).join(';')});
+ return '﻿'+[H.join(';'),...rows].join('\r\n');
+}
+async function plantaPNG(c){
+ const bmp=await createImageBitmap(c.planta),s=Math.min(1,4096/Math.max(bmp.width,bmp.height)),W=Math.round(bmp.width*s),H=Math.round(bmp.height*s);
+ const rs=recsOf(c.id).filter(r=>r.px!=null),used=ORD.filter(t=>rs.some(r=>r.tipo===t));
+ const R=Math.max(10,Math.round(Math.max(W,H)/110)),fs=Math.round(R*1.15),lh=Math.round(fs*1.7),pd=fs,lgH=pd*2+lh*(2+Math.ceil(used.length/2));
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H+lgH;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H+lgH);g.drawImage(bmp,0,0,W,H);if(bmp.close)bmp.close();
+ g.textBaseline='middle';
+ for(const r of rs){const x=r.px*W,y=r.py*H;g.beginPath();g.arc(x,y,R,0,Math.PI*2);g.fillStyle=T(r.tipo).c;g.fill();g.lineWidth=Math.max(2,R/4);g.strokeStyle='#fff';g.stroke();const lab=r.code.split('_').slice(-2).join('-');g.font=`700 ${fs}px Barlow, sans-serif`;g.lineJoin='round';g.lineWidth=Math.max(3,R/2.5);g.strokeStyle='#fff';g.strokeText(lab,x+R*1.4,y);g.fillStyle='#1f1510';g.fillText(lab,x+R*1.4,y)}
+ g.fillStyle='#1f1510';g.fillRect(0,H,W,2);let y=H+pd+lh/2;g.font=`700 ${Math.round(fs*1.2)}px Barlow, sans-serif`;g.fillText(`${c.code||''}${c.nome?' — '+c.nome:''}`,pd,y);y+=lh;g.font=`400 ${fs}px Barlow, sans-serif`;g.fillStyle='#6c5d52';g.fillText(`Recursos tróficos · ${[c.os,c.camp].filter(Boolean).join(' · ')}${c.os||c.camp?' · ':''}${today()}`,pd,y);y+=lh;
+ used.forEach((t,i)=>{const x=pd+(i%2)*W/2,yy=y+Math.floor(i/2)*lh;g.beginPath();g.arc(x+fs*.5,yy,fs*.5,0,Math.PI*2);g.fillStyle=T(t).c;g.fill();g.fillStyle='#1f1510';g.fillText(`${T(t).n} (${rs.filter(r=>r.tipo===t).length})`,x+fs*1.5,yy)});
+ return new Promise(res=>cv.toBlob(res,'image/png'));
+}
+async function exportFotos(c){
+ const files=[];for(const r of recsOf(c.id))(r.fotos||[]).forEach((b,i)=>files.push(new File([b],`${safe(r.code)}_foto${i+1}.jpg`,{type:'image/jpeg'})));
+ if(!files.length){toast('Nenhuma foto nesta cavidade');return}
+ const dl=await DLP;
+ if(!dl&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:(c.code||'')+' — fotos'});return}catch(e){if(e.name==='AbortError')return}}
+ for(const f of files){await saveFile(f.name,f);await sleep(dl?80:400)}
+}
+const b2d=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(b)});
+function d2b(u){if(!u||typeof u!=='string'||!u.startsWith('data:'))return null;const i=u.indexOf(','),meta=u.slice(5,i),bin=atob(u.slice(i+1)),a=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)a[j]=bin.charCodeAt(j);return new Blob([a],{type:meta.split(';')[0]||'application/octet-stream'})}
+async function backup(){
+ if(!S.cavs.length){toast('Nada para salvar ainda');return}
+ const cavs=[],recs=[];for(const c of S.cavs)cavs.push({...c,planta:c.planta?await b2d(c.planta):null});for(const r of S.recs)recs.push({...r,fotos:await Promise.all((r.fotos||[]).map(b2d))});
+ await saveFile(`MapaTrofico_backup_${today()}.json`,new Blob([JSON.stringify({app:'mapa-trofico',v:1,exportado:nowStr(),cavs,recs})],{type:'application/json'}));
+ LS.set('mt-bk',nowStr());renderCav();
+}
+async function restore(f){
+ try{const o=JSON.parse(await f.text());if(o.app!=='mapa-trofico'||!Array.isArray(o.cavs))throw new Error('formato');
+  if(!await ask(`Restaurar ${o.cavs.length} cavidade(s) e ${(o.recs||[]).length} recurso(s)? Registros com o mesmo identificador neste aparelho serão substituídos.`,'Restaurar'))return;
+  for(const c0 of o.cavs){const c={...c0,planta:d2b(c0.planta)};const i=S.cavs.findIndex(x=>x.id===c.id);i>=0?S.cavs[i]=c:S.cavs.push(c);await dbPut('cavs',c)}
+  for(const r0 of o.recs||[]){const r={...r0,fotos:(r0.fotos||[]).map(d2b).filter(Boolean)};const i=S.recs.findIndex(x=>x.id===r.id);i>=0?S.recs[i]=r:S.recs.push(r);await dbPut('recs',r)}
+  if(!cav())S.cur=o.cavs[0]&&o.cavs[0].id;setCur(S.cur);toast('Backup restaurado')}
+ catch(e){toast('Arquivo inválido: escolha um backup do Mapa Trófico (.json)')}
+}
+
+/* ---------- cavidades ---------- */
+function newCav(){const c={id:uid(),code:'',nome:'',os:'',camp:'',eq:'',criado:nowStr()};S.cavs.push(c);dbPut('cavs',c);setCur(c.id);go('cav');setTimeout(()=>$('#cCode').focus(),60)}
+async function delCav(){const c=cav();if(!c)return;const n=S.recs.filter(r=>r.cav===c.id).length;if(!await ask(`Excluir a cavidade ${c.code||'sem código'} e seus ${n} recurso(s) deste aparelho? Faça um backup antes, se precisar.`,'Excluir'))return;for(const r of S.recs.filter(r=>r.cav===c.id))await dbDel('recs',r.id);S.recs=S.recs.filter(r=>r.cav!==c.id);S.cavs=S.cavs.filter(x=>x.id!==c.id);await dbDel('cavs',c.id);setCur(S.cavs[0]?S.cavs[0].id:null);toast('Cavidade excluída')}
+
+/* exemplo com dados fictícios */
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+function demoPoly(area,n,seed){const r=rng(seed);const P=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,k=1+(r()-.5)*.55;P.push([Math.cos(a)*k*1.35,0,Math.sin(a)*k])}const s=Math.sqrt(area/measure(P,true).area);return P.map(p=>[+(p[0]*s).toFixed(4),0,+(p[2]*s).toFixed(4)])}
+function demoLine(len,n,seed){const r=rng(seed);const P=[[0,0,0]];for(let i=1;i<n;i++){const q=P[i-1];P.push([q[0]+1,0,q[2]+(r()-.5)*.9])}const s=len/measure(P,false).len;return P.map(p=>p.map(v=>+(v*s).toFixed(4)))}
+function demoPlanta(){
+ const W=1400,H=900,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+ g.fillStyle='#fbf8f3';g.fillRect(0,0,W,H);g.strokeStyle='#efe7dc';g.lineWidth=1;for(let x=0;x<W;x+=50){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=50){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ const U=[[80,400],[200,380],[320,330],[420,250],[560,205],[700,225],[800,300],[900,330],[1000,280],[1120,240],[1250,270],[1320,360]],Lo=[[1320,480],[1260,600],[1130,640],[1000,600],[900,560],[800,600],[690,700],[540,690],[420,610],[320,560],[200,540],[80,520]];
+ const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],open=P=>{g.moveTo(...P[0]);for(let i=1;i<P.length-1;i++)g.quadraticCurveTo(...P[i],...mid(P[i],P[i+1]));g.lineTo(...P[P.length-1])};
+ g.beginPath();open([...U,...Lo]);g.closePath();g.fillStyle='#eadfce';g.fill();
+ g.strokeStyle='#4a3a2e';g.lineWidth=5;g.lineJoin='round';g.beginPath();open([...U,...Lo]);g.stroke();
+ g.setLineDash([12,10]);g.lineWidth=3;g.beginPath();g.moveTo(80,400);g.lineTo(80,520);g.stroke();g.setLineDash([]);
+ g.fillStyle='#d3c4ae';g.strokeStyle='#6b5846';g.lineWidth=2;for(const [x,y,r] of [[880,470,26],[930,440,18],[610,600,22]]){g.beginPath();g.moveTo(x-r,y);g.lineTo(x-r*.3,y-r);g.lineTo(x+r,y-r*.4);g.lineTo(x+r*.6,y+r*.8);g.closePath();g.fill();g.stroke()}
+ g.strokeStyle='#a05a2c';g.fillStyle='#a05a2c';g.lineWidth=2;g.setLineDash([6,6]);g.beginPath();const B=[[110,460],[330,450],[560,420],[760,450],[960,430],[1180,440],[1290,420]];B.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke();g.setLineDash([]);
+ g.font='600 20px Barlow, sans-serif';B.forEach((p,i)=>{g.beginPath();g.moveTo(p[0],p[1]-9);g.lineTo(p[0]+8,p[1]+6);g.lineTo(p[0]-8,p[1]+6);g.closePath();g.fill();g.fillText('B'+i,p[0]+10,p[1]-12)});
+ g.fillStyle='#4a3a2e';g.font='600 26px Barlow, sans-serif';g.fillText('Entrada',30,580);
+ g.beginPath();g.moveTo(1320,60);g.lineTo(1338,120);g.lineTo(1320,108);g.lineTo(1302,120);g.closePath();g.fill();g.fillText('N',1310,48);
+ g.fillRect(1100,830,200,8);g.fillStyle='#fbf8f3';g.fillRect(1104,832,96,4);g.fillStyle='#4a3a2e';g.font='500 22px Barlow, sans-serif';g.fillText('0',1094,870);g.fillText('10 m',1278,870);
+ g.font='600 24px Barlow, sans-serif';g.fillText('Planta de exemplo — dados fictícios',40,860);
+ return new Promise(r=>cv.toBlob(r,'image/png'));
+}
+async function demo(){
+ const c={id:uid(),code:'EX_0001',nome:'Cavidade de exemplo (dados fictícios)',os:'OS de exemplo',camp:'Campanha 1',eq:'Equipe de exemplo',criado:nowStr(),k:1.012,kMed:.988,kRef:1,kData:today()+' 09:10'};
+ c.planta=await demoPlanta();c.plW=1400;c.plH=900;
+ const mk=(tipo,nn,o)=>{const r={id:uid(),cav:c.id,tipo,nn,code:`${c.code}_${tipo}_${pad(nn)}`,sub:'',estado:'',umid:'',area:null,perim:null,len:null,metA:'',metL:'',kA:1,kL:1,ptsA:null,ptsL:null,esp:null,px:null,py:null,fauna:'',obs:'',data:today()+' 10:00',fotos:[],...o};if(r.ptsA){const m=measure(r.ptsA,true);r.area=+m.area.toFixed(4);r.perim=+m.perim.toFixed(3)}if(r.ptsL)r.len=+measure(r.ptsL,false).len.toFixed(3);return r};
+ const recs=[
+  mk('GUA',1,{sub:'Insetívoro',estado:'Fresco',umid:'Úmido',metA:'RA',kA:1.012,ptsA:demoPoly(.482,9,7),esp:3,px:.464,py:.478,fauna:'Collembola e ácaros sobre a mancha',data:today()+' 10:12'}),
+  mk('GUA',2,{sub:'Hematófago',estado:'Fresco',umid:'Encharcado',metA:'RA',kA:1.012,ptsA:demoPoly(.126,7,19),esp:.5,px:.529,py:.578,obs:'Mancha sob colônia no teto',data:today()+' 10:25'}),
+  mk('DVE',1,{sub:'Folhiço',estado:'Seco',umid:'Seco',metA:'RA',kA:1.012,ptsA:demoPoly(1.84,11,3),esp:4,px:.107,py:.511,data:today()+' 09:40'}),
+  mk('DVE',2,{sub:'Galhos e troncos',estado:'Em decomposição',umid:'Úmido',metA:'Manual',area:.35,esp:8,px:.186,py:.533,obs:'Medido com trena: 0,70 × 0,50 m',data:today()+' 09:52'}),
+  mk('RAI',1,{sub:'Pendentes do teto',metL:'RA',kL:1.012,ptsL:demoLine(1.27,5,11),px:.4,py:.333,data:today()+' 10:40'}),
+  mk('CAR',1,{sub:'Vertebrado',estado:'Em decomposição',umid:'Úmido',metA:'RA',kA:1.012,ptsA:demoPoly(.035,6,5),px:.821,py:.5,fauna:'Larvas de Diptera',data:today()+' 11:05'})
+ ];
+ S.cavs.push(c);await dbPut('cavs',c);for(const r of recs){S.recs.push(r);await dbPut('recs',r)}setCur(c.id);go('rec');toast('Exemplo carregado: apague quando quiser');
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',async e=>{
+ const tab=e.target.closest('nav.tabs [data-tab]');if(tab){if(S.pick)endPick(false);go(tab.dataset.tab);return}
+ const op=e.target.closest('[data-open]');if(op&&!(S.pick&&op.closest('#mapin'))){openFicha(op.dataset.open);return}
+ const cv=e.target.closest('[data-cav]');if(cv){setCur(cv.dataset.cav);return}
+ const rm=e.target.closest('[data-rmfoto]');if(rm){S.draft.fotos.splice(+rm.dataset.rmfoto,1);S.dirty=true;renderFotos();return}
+ const a=e.target.closest('[data-act]');if(!a)return;const c=cav();
+ switch(a.dataset.act){
+  case'newcav':newCav();break;case'demo':demo();break;case'delcav':delCav();break;
+  case'planta':$('#inPlanta').click();break;
+  case'plrm':if(c&&await ask('Remover a planta desta cavidade? As posições marcadas ficam guardadas.','Remover')){c.planta=null;await dbPut('cavs',c);renderAll()}break;
+  case'csv':if(c){if(!recsOf(c.id).length){toast('Nenhum recurso para exportar');break}await saveFile(`${safe(c.code)}_recursos_troficos_${today()}.csv`,new Blob([csv(c)],{type:'text/csv'}))}break;
+  case'png':if(c&&c.planta){toast('Gerando a planta anotada…');try{await saveFile(`${safe(c.code)}_planta_recursos_${today()}.png`,await plantaPNG(c))}catch(err){toast('Não foi possível gerar a imagem')}}else toast('Carregue a planta primeiro');break;
+  case'fotos':if(c)exportFotos(c);break;
+  case'backup':backup();break;case'restore':$('#inBk').click();break;
+ }
+});
+$('#fab').onclick=()=>openFicha(null);
+$('#cavBtn').onclick=()=>go('cav');
+$('#arPill').onclick=()=>toast(S.ar?'RA disponível neste aparelho':'RA indisponível: '+S.arWhy);
+$('#inPlanta').onchange=e=>{loadPlanta(e.target.files[0]);e.target.value=''};
+$('#inCam').onchange=$('#inGal').onchange=e=>{addFotos([...e.target.files]);e.target.value=''};
+$('#inBk').onchange=e=>{if(e.target.files[0])restore(e.target.files[0]);e.target.value=''};
+$('#cavForm').addEventListener('change',e=>{
+ const c=cav(),k={cCode:'code',cNome:'nome',cOs:'os',cCamp:'camp',cEq:'eq'}[e.target.id];if(!c||!k)return;
+ let v=e.target.value.trim();if(k==='code'){v=v.replace(/\s+/g,'_');for(const r of S.recs.filter(r=>r.cav===c.id)){r.code=`${v||'CAV'}_${r.tipo}_${pad(r.nn)}`;dbPut('recs',r)}}
+ c[k]=v;dbPut('cavs',c);renderHead();renderRec();renderCav();
+});
+$('#kRA').onclick=()=>{const c=cav();const ref=num($('#kRef').value)||1;arStart('aferir',res=>{if(!(res.len>0))return;c.k=+(ref/res.len).toFixed(4);c.kMed=+res.len.toFixed(4);c.kRef=ref;c.kData=nowStr();dbPut('cavs',c);renderCav();toast(Math.abs(c.k-1)>.1?'Diferença acima de 10%: refaça com mais luz e textura no piso':'Aferição salva: fator '+nf(c.k,3))})};
+$('#kClear').onclick=async()=>{const c=cav();if(c&&await ask('Remover a aferição desta cavidade? Medidas já salvas mantêm o fator usado na hora.','Remover')){delete c.k;delete c.kMed;delete c.kRef;delete c.kData;await dbPut('cavs',c);renderCav()}};
+$('#zIn').onclick=()=>zoom(ZS.find(z=>z>S.zoom+.01)||6);$('#zOut').onclick=()=>zoom([...ZS].reverse().find(z=>z<S.zoom-.01)||1);
+$('#mapin').addEventListener('click',e=>{if(!S.pick)return;const r=$('#mapin').getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x<0||x>1||y<0||y>1)return;S.pickXY=[x,y];renderMap()});
+$('#pickOk').onclick=()=>endPick(true);$('#pickNo').onclick=()=>endPick(false);
+/* ficha */
+$('#fClose').onclick=()=>closeFicha(false);$('#fSave').onclick=saveFicha;$('#fDel').onclick=delRec;
+$('#fCam').onclick=()=>$('#inCam').click();$('#fGal').onclick=()=>$('#inGal').click();$('#fPick').onclick=startPick;
+$('#ficha').addEventListener('pointerdown',e=>{const l=e.target.closest('.chip');if(l){const i=l.querySelector('input');i.dataset.was=i.checked?'1':''}});
+$('#ficha').addEventListener('click',e=>{const i=e.target.closest('.chip input');if(!i)return;const was=i.dataset.was==='1';i.dataset.was='';if(was&&i.name!=='tipo'){i.checked=false;S.draft[i.name]='';S.dirty=true}});
+$('#ficha').addEventListener('change',e=>{
+ const d=S.draft,t=e.target;if(!d)return;S.dirty=true;
+ if(t.name==='tipo'){d.tipo=t.value;$('#ficha').style.setProperty('--c',T(d.tipo).c);fillSub();updMeas()}
+ else if(t.name==='estado'||t.name==='umid')d[t.name]=t.value;
+ else if(t.id==='fSubt')d.sub=t.value;
+});
+$('#ficha').addEventListener('input',e=>{
+ const d=S.draft,t=e.target;if(!d)return;S.dirty=true;
+ if(t.id==='fArea'){d.area=num(t.value);d.metA=d.area!=null?'Manual':'';d.kA=1;d.ptsA=null;d.perim=null;updMeas()}
+ else if(t.id==='fLen'){d.len=num(t.value);d.metL=d.len!=null?'Manual':'';d.kL=1;d.ptsL=null;updMeas()}
+ else if(t.id==='fEsp'){d.esp=num(t.value);updMeas()}
+ else if(t.id==='fFauna')d.fauna=t.value;else if(t.id==='fObs')d.obs=t.value;
+});
+$('#mArea').onclick=()=>arStart('area',res=>{const d=S.draft;if(!d)return;d.area=+res.area.toFixed(4);d.perim=+res.perim.toFixed(3);d.ptsA=res.pts;d.metA='RA';d.kA=cav().k||1;$('#fArea').value=nf(d.area);S.dirty=true;updMeas()});
+$('#mLen').onclick=()=>arStart('linha',res=>{const d=S.draft;if(!d)return;d.len=+res.len.toFixed(3);d.ptsL=res.pts;d.metL='RA';d.kL=cav().k||1;$('#fLen').value=nf(d.len,2);S.dirty=true;updMeas()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#dlg').hidden)$('#dlgNo').click();else if(!$('#ficha').hidden)closeFicha(false)}});
+
+/* ---------- início ---------- */
+(async()=>{
+ try{DB=await openDB()}catch(e){DB=null;storeFail(e)}
+ try{S.cavs=await dbAll('cavs');S.recs=await dbAll('recs')}catch(e){storeFail(e)}
+ S.cur=LS.get('mt-cur');if(!cav())S.cur=S.cavs[0]?S.cavs[0].id:null;
+ renderAll();
+ S.ar=await arCheck();renderHead();renderCav();
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ let fr=false;try{fr=window.top!==window}catch(e){fr=true}
+ if(!fr&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>

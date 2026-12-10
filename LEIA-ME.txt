@@ -1,0 +1,15 @@
+MAPA TRÓFICO — instalação
+
+1. Hospede esta pasta inteira em um endereço https (GitHub Pages, Netlify, Cloudflare Pages ou servidor da empresa com https).
+   A RA não funciona abrindo o arquivo direto do celular nem dentro do Claude.
+2. No Android, abra o endereço no Chrome. Requisito: Google Play Services para RA (ARCore) instalado.
+   iPhone não é compatível com a RA no navegador (o restante do app funciona).
+3. Menu do Chrome > "Instalar app" (ou "Adicionar à tela inicial").
+4. Abra o app uma vez com internet antes do campo. Depois ele funciona sem sinal.
+
+Dados
+- Fichas, plantas e fotos ficam só no aparelho. Nada é enviado para a hospedagem.
+- Faça backup ao fim de cada dia (aba Cavidade > Fazer backup) e guarde o .json no servidor do projeto.
+- Para continuar em outro aparelho: Restaurar backup.
+
+Arquivos: index.html (app), sw.js (funcionamento offline), manifest.webmanifest e ícones (instalação).
