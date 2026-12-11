@@ -1,6 +1,7 @@
-// Mapa Trófico — mantém o app disponível sem sinal (dentro da cavidade)
-const CACHE = 'mapa-trofico-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+// RTcav — mantém o app disponível sem sinal (dentro da cavidade)
+const CACHE = 'rtcav-v2';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png',
+  './js/core.js', './js/ar.js', './js/planta.js', './js/recursos.js', './js/fauna.js', './js/coleta.js', './js/clima.js', './js/relev.js', './js/app.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));

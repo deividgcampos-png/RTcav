@@ -1,15 +1,19 @@
-MAPA TRÓFICO — instalação
+RTcav — caderno de campo bioespeleológico
 
-1. Hospede esta pasta inteira em um endereço https (GitHub Pages, Netlify, Cloudflare Pages ou servidor da empresa com https).
-   A RA não funciona abrindo o arquivo direto do celular nem dentro do Claude.
-2. No Android, abra o endereço no Chrome. Requisito: Google Play Services para RA (ARCore) instalado.
-   iPhone não é compatível com a RA no navegador (o restante do app funciona).
-3. Menu do Chrome > "Instalar app" (ou "Adicionar à tela inicial").
-4. Abra o app uma vez com internet antes do campo. Depois ele funciona sem sinal.
+Abas
+- Fichas: ficha de monitoramento com contagem das espécies-alvo do projeto (OS), vertebrados e vestígios com foto e posição na planta, interações e leitura dos loggers.
+- Recursos: recursos tróficos com medição por realidade aumentada e posição na planta.
+- Planta: planta baixa com camadas (recursos, fauna, coletas, loggers) e exportação em PNG.
+- Coleta: amostras com número automático e etiquetas para imprimir.
+- Cavidade: dados, projeto (OS) e espécies-alvo, planta, aferição da RA, data loggers (importação de CSV/TXT e gráfico), checklist de relevância (IN MMA nº 2/2017), exportações e backup.
+
+Uso
+1. Abra https://deividgcampos-png.github.io/RTcav/ no Chrome do Android e instale (menu > Instalar app).
+2. Abra uma vez com internet antes do campo; depois funciona sem sinal.
+3. RA: Chrome no Android com Google Play Services para RA (ARCore). iPhone não é compatível com a RA no navegador.
 
 Dados
-- Fichas, plantas e fotos ficam só no aparelho. Nada é enviado para a hospedagem.
-- Faça backup ao fim de cada dia (aba Cavidade > Fazer backup) e guarde o .json no servidor do projeto.
+- Tudo fica só no aparelho. Nada é enviado para a hospedagem.
+- Faça backup ao fim de cada dia (Cavidade > Dados > Fazer backup) e guarde o .json no servidor do projeto.
 - Para continuar em outro aparelho: Restaurar backup.
-
-Arquivos: index.html (app), sw.js (funcionamento offline), manifest.webmanifest e ícones (instalação).
+- Impressão de fichas e etiquetas: no app instalado, Imprimir > Salvar como PDF.
