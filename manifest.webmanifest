@@ -1,14 +1,14 @@
 {
   "name": "RTcav — caderno de campo bioespeleológico",
   "short_name": "RTcav",
-  "description": "Fichas de monitoramento, recursos tróficos com realidade aumentada, coletas, clima e relevância de cavidades, com marcação na planta baixa.",
+  "description": "Caderno de campo para cavidades: banco de cavidades por OS, histórico de prospecção, topografia, relevância e monitoramento, fichas, coletas, recursos tróficos com realidade aumentada, loggers e planta baixa.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4efe8",
-  "theme_color": "#7a3418",
+  "background_color": "#14100E",
+  "theme_color": "#14100E",
   "icons": [
     {
       "src": "icon-192.png",

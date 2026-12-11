@@ -1,19 +1,26 @@
-RTcav — caderno de campo bioespeleológico
+RTcav — caderno de campo bioespeleológico (versão 3)
+
+A cavidade é a unidade do app. Cada uma guarda o próprio histórico:
+prospecção → topografia → análise de relevância (coletas) → monitoramento.
 
 Abas
-- Fichas: ficha de monitoramento com contagem das espécies-alvo do projeto (OS), vertebrados e vestígios com foto e posição na planta, interações e leitura dos loggers.
-- Recursos: recursos tróficos com medição por realidade aumentada e posição na planta.
-- Planta: planta baixa com camadas (recursos, fauna, coletas, loggers) e exportação em PNG.
-- Coleta: amostras com número automático e etiquetas para imprimir.
-- Cavidade: dados, projeto (OS) e espécies-alvo, planta, aferição da RA, data loggers (importação de CSV/TXT e gráfico), checklist de relevância (IN MMA nº 2/2017), exportações e backup.
+- Cavidades: banco de cavidades com busca (código, nome, município, OS) e filtros por OS, fase e grau de relevância.
+  Toque numa cavidade para ver o histórico, a planta (pinos de fauna, coletas, recursos e loggers), o cadastro e os loggers.
+  "Nova atividade" abre a ficha do tipo escolhido (prospecção, topografia, relevância ou monitoramento) já ligada à OS e à campanha.
+- OS: ordens de serviço com tipo de trabalho, campanhas, espécies-alvo e andamento por cavidade (concluída, em campo, pendente).
+- Campo: fichas abertas, pendências das OSs em andamento e lembrete de backup.
+- Mais: planilhas (CSV) por OS ou por cavidade, fotos, etiquetas, backup, itens excluídos e dados de exemplo.
 
 Uso
 1. Abra https://deividgcampos-png.github.io/RTcav/ no Chrome do Android e instale (menu > Instalar app).
 2. Abra uma vez com internet antes do campo; depois funciona sem sinal.
-3. RA: Chrome no Android com Google Play Services para RA (ARCore). iPhone não é compatível com a RA no navegador.
+3. Se aparecer a versão antiga depois de uma atualização, feche e abra o app de novo.
+4. RA: Chrome no Android com Google Play Services para RA (ARCore). iPhone não é compatível com a RA no navegador.
 
 Dados
 - Tudo fica só no aparelho. Nada é enviado para a hospedagem.
-- Faça backup ao fim de cada dia (Cavidade > Dados > Fazer backup) e guarde o .json no servidor do projeto.
-- Para continuar em outro aparelho: Restaurar backup.
+- Os dados das versões anteriores são convertidos sozinhos: fichas viram atividades de monitoramento e projetos viram OS.
+- Faça backup ao fim de cada dia (Campo ou Mais > Fazer backup) e guarde o .json no servidor do projeto.
+- Para continuar em outro aparelho: Mais > Restaurar backup.
 - Impressão de fichas e etiquetas: no app instalado, Imprimir > Salvar como PDF.
+- Versão do administrador: os perfis da equipe (permissões por função) entram numa próxima versão.

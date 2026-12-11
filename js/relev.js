@@ -20,18 +20,14 @@ const REL=[
  {g:'Hidrologia',e:'Regional',it:[['r11','Presença de drenagem subterrânea',PIA],['r12','Presença de lago',PIA]]}
 ];
 const REL_ALL=REL.flatMap(g=>g.it);
-function renderRelev(){
- const c=cav(),box=$('#sub-relev');if(!c){box.innerHTML=noCavH();return}
- const rv=c.relev||{},bio=S.relF==='bio',items=bio?REL_ALL.filter(i=>i[3]):REL_ALL,done=items.filter(i=>rv[i[0]]&&rv[i[0]].v).length;
- box.innerHTML=`<div class="card"><h2>Atributos de relevância</h2><p class="mute">Checklist de campo conforme a IN MMA nº 2/2017 (Art. 3º e Anexo II). A classificação do grau de relevância é feita depois, no escritório, com a análise local e regional. Confira os termos com o texto oficial antes de usar no relatório.</p><div class="seg" style="margin:12px 0 0" id="relSeg"><button data-rf="all" aria-pressed="${!bio}">Todos (${REL_ALL.length})</button><button data-rf="bio" aria-pressed="${bio}">Biológicos (${REL_ALL.filter(i=>i[3]).length})</button></div><div class="prog" role="img" aria-label="${done} de ${items.length} avaliados"><i style="width:${(done/items.length*100).toFixed(1)}%"></i></div><p class="small mute" style="margin:0">${done} de ${items.length} avaliados${c.relevMod?` · atualizado em ${esc(fmtD(c.relevMod))}`:''}</p></div>`+
-  REL.map(g=>{const its=bio?g.it.filter(i=>i[3]):g.it;if(!its.length)return'';return `<div class="card"><h2>${esc(g.e?g.e+' · ':'')}${esc(g.g)}</h2>${its.map(i=>{const v=rv[i[0]]||{};return `<div class="rel"><p>${esc(i[1])}${i[3]?'<span class="tag">bio</span>':''}</p><div class="chips">${chipsH('rl'+i[0],i[2],v.v||'',false,null,`data-rl="${i[0]}"`)}</div><input class="t" style="margin-top:8px" data-rlo="${i[0]}" placeholder="Evidência / observação" value="${esc(v.obs||'')}"></div>`}).join('')}</div>`}).join('');
+/* checklist dentro da atividade de relevância; os valores ficam na cavidade (c.relev) */
+let RELF='all';
+const relDone=(c,items)=>items.filter(i=>c.relev&&c.relev[i[0]]&&c.relev[i[0]].v).length;
+function relevH(c){
+ const rv=c.relev||{},bio=RELF==='bio',items=bio?REL_ALL.filter(i=>i[3]):REL_ALL,done=relDone(c,items);
+ return `<p class="mute small" style="margin:0">Checklist de campo conforme a IN MMA nº 2/2017 (Art. 3º e Anexo II). A classificação do grau é feita depois, no escritório. Confira os termos com o texto oficial antes de usar no relatório.</p><div class="seg" style="margin:12px 0 0"><button type="button" data-rf="all" aria-pressed="${!bio}">Todos (${REL_ALL.length})</button><button type="button" data-rf="bio" aria-pressed="${bio}">Biológicos (${REL_ALL.filter(i=>i[3]).length})</button></div><div class="pbar" role="img" aria-label="${done} de ${items.length} avaliados"><i data-relbar style="width:${(done/items.length*100).toFixed(1)}%"></i></div><p class="small mute" style="margin:0" data-reltxt>${done} de ${items.length} avaliados</p>`+
+  REL.map(g=>{const its=bio?g.it.filter(i=>i[3]):g.it;if(!its.length)return'';return `<h3 style="font-size:19px;margin:18px 0 0">${esc(g.e?g.e+' · ':'')}${esc(g.g)}</h3>${its.map(i=>{const v=rv[i[0]]||{};return `<div class="rel"><p>${esc(i[1])}${i[3]?'<span class="tag">bio</span>':''}</p><div class="chips">${chipsH('rl'+i[0],i[2],v.v||'',false,null,`data-rl="${i[0]}"`)}</div><input class="t" style="margin-top:8px" data-rlo="${i[0]}" placeholder="Evidência / observação" value="${esc(v.obs||'')}"></div>`}).join('')}`}).join('');
 }
-let relT;
-function relSave(){const c=cav();if(!c)return;c.relevMod=nowStr();clearTimeout(relT);relT=setTimeout(()=>dbPut('cavs',c),400)}
-(()=>{const box=$('#sub-relev');
- bindForm(box,{},()=>{});
- box.addEventListener('click',e=>{const b=e.target.closest('[data-rf]');if(b){S.relF=b.dataset.rf;renderRelev()}});
- box.addEventListener('change',e=>{const t=e.target,id=t.dataset.rl,c=cav();if(!id||!c)return;c.relev=c.relev||{};c.relev[id]={...(c.relev[id]||{}),v:t.checked?t.value:''};relSave();const items=S.relF==='bio'?REL_ALL.filter(i=>i[3]):REL_ALL,done=items.filter(i=>c.relev[i[0]]&&c.relev[i[0]].v).length;const p=box.querySelector('.prog i');if(p)p.style.width=(done/items.length*100).toFixed(1)+'%';const s=box.querySelector('.prog+p');if(s)s.textContent=`${done} de ${items.length} avaliados`});
- box.addEventListener('input',e=>{const t=e.target,id=t.dataset.rlo,c=cav();if(!id||!c)return;c.relev=c.relev||{};c.relev[id]={...(c.relev[id]||{}),obs:t.value};relSave()});
-})();
-function csvRel(cs){const H=['projeto','cavidade','enfoque','grupo','codigo','atributo','biologico','avaliacao','evidencia_observacao'];const rows=[];for(const c of cs){const p=projOf(c),rv=c.relev||{};for(const g of REL)for(const i of g.it)rows.push([p&&p.code,c.code,g.e||'Grau máximo',g.g,i[0],i[1],i[3]?'sim':'',rv[i[0]]?.v||'',rv[i[0]]?.obs||''])}return[H,rows]}
+function relUpdBar(box,c){const items=RELF==='bio'?REL_ALL.filter(i=>i[3]):REL_ALL,done=relDone(c,items);const b=box.querySelector('[data-relbar]');if(b)b.style.width=(done/items.length*100).toFixed(1)+'%';const t=box.querySelector('[data-reltxt]');if(t)t.textContent=`${done} de ${items.length} avaliados`}
+function relSave(c){c.relevMod=nowStr();autosave('cavs',c,400)}
+function csvRel(sc){const H=['os','cavidade','enfoque','grupo','codigo','atributo','biologico','avaliacao','evidencia_observacao'];const rows=[];for(const c of sc.cavs){const p=lastOS(c),rv=c.relev||{};if(!Object.keys(rv).length&&sc.os)continue;for(const g of REL)for(const i of g.it)rows.push([p&&p.code,c.code,g.e||'Grau máximo',g.g,i[0],i[1],i[3]?'sim':'',rv[i[0]]?.v||'',rv[i[0]]?.obs||''])}return[H,rows]}
